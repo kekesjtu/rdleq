@@ -1,6 +1,6 @@
 # RDL 热物性等效 CLI
 
-`rdleq` 将 GDSII 中的 RDL 金属图形按叠层和均匀网格等效为热导率、密度和比热，并导出 `rdleq.materialmap.v1` 格式的 JSON。
+`rdleq` 将 GDSII 中的 RDL 金属图形按叠层和均匀网格等效为热导率、密度和比热，并导出 `rdleq.materialmap.v1` JSON、逐层热导率热图和网格尺寸示意图。
 
 ## 快速开始
 
@@ -12,9 +12,9 @@
 | 运行样例 | `uv run rdleq examples/config.yaml --mode 2` |
 | 查看模式 | `uv run rdleq --help` |
 | 构建 | `uv build --out-dir release` |
-| 测试 | `uv run pytest` |
+| 测试 | `uv run python -m pytest` |
 
-样例输出为 `examples/materialmap.json`。配置字段、输出格式和旧 YAML 的迁移方式见[数据接口](docs/architecture.md#数据流与接口)。
+样例产物位于 `out/example/rdleq/`。打开其中的 `index.html` 浏览网格尺寸、各层的 kx、ky、kz 热图，或下载 `materialmap.json`。配置和目录约定见[数据接口](docs/architecture.md#数据流与接口)。
 
 如果 Windows 上的 `uv` 全局缓存不可写，可设置 `$env:UV_CACHE_DIR = Join-Path (Get-Location).Path 'tmp/uv-cache'` 后再运行。
 

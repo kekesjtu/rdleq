@@ -12,6 +12,7 @@ from .equivalence import Properties
 
 FORMAT = "rdleq.materialmap.v1"
 PROPERTIES = ["kx", "ky", "kz", "density", "specific_heat"]
+LayerValues = tuple[str, float, Iterable[Properties]]
 
 
 def _json(value):
@@ -21,7 +22,7 @@ def _json(value):
 def write_materialmap(
     path: Path,
     grid: Grid,
-    layers: Iterable[tuple[str, float, Iterable[Properties]]],
+    layers: Iterable[LayerValues],
 ) -> None:
     path.parent.mkdir(parents=True, exist_ok=True)
     temporary_path = None

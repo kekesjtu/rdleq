@@ -30,4 +30,4 @@ stackup:
     sources:
       - {layer: 2, datatype: 0}
       - {layer: 10, datatype: 0}
-output: materialmap.json
+output: ../out/example/rdleq/materialmap.json

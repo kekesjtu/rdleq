@@ -1,5 +1,6 @@
 # Task workspace and local outputs
 /.scratch/
+/out/
 /tmp/
 /release/
 
@@ -15,4 +16,3 @@ Thumbs.db
 *.egg-info/
 __pycache__/
 *.py[cod]
-/examples/materialmap.json

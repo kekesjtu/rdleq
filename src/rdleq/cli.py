@@ -2,6 +2,7 @@
 
 import argparse
 import sys
+from collections.abc import Iterator
 from itertools import pairwise, repeat
 from math import isfinite
 from pathlib import Path
@@ -10,10 +11,11 @@ import yaml
 from shapely.errors import GEOSException
 from shapely.geometry import box
 
+from .artifacts import PLOTS, PUBLISH_LOCK, write_artifacts
 from .config import Config, Material, Sampling, read_config
 from .equivalence import Mode, cell_properties, pure
 from .geometry import LayerGeometry, Layouts
-from .materialmap import write_materialmap
+from .materialmap import LayerValues
 
 
 def _lines(bounds: tuple[float, float], count: int) -> list[float]:
@@ -45,7 +47,7 @@ def _values(
                 ) from error
 
 
-def _layers(config: Config, layouts: Layouts, mode: Mode):
+def _layers(config: Config, layouts: Layouts, mode: Mode) -> Iterator[LayerValues]:
     nx, ny = config.grid.counts.x, config.grid.counts.y
     xs = _lines(config.grid.bounds_mm.x, nx)
     ys = _lines(config.grid.bounds_mm.y, ny)
@@ -72,20 +74,27 @@ def run(path: Path, mode: Mode) -> Path:
     config = read_config(path)
     if mode == Mode.VTN and config.sampling is None:
         raise ValueError("模式 3 需要 sampling.x 和 sampling.y")
-    output = (path.parent / config.output).resolve()
+    if config.output is None:
+        case = path.parent.name if path.stem == "config" else path.stem
+        output = (Path("out") / case / "rdleq" / "materialmap.json").resolve()
+    else:
+        output = (path.parent / config.output).resolve()
+    if output.name.casefold() in (*PLOTS, PUBLISH_LOCK):
+        raise ValueError(f"output 文件名 {output.name!r} 已由绘图结果使用")
     layouts = Layouts(path.parent, config.layout)
     inputs = {layouts.locate(source)[0] for layer in config.stackup for source in layer.sources}
     inputs.add(path)
     if config.layout is not None:
         inputs.add((path.parent / config.layout.gds).resolve())
-    if output in inputs:
-        raise ValueError("output 路径与 YAML 或 GDS 输入相同")
-    write_materialmap(output, config.grid, _layers(config, layouts, mode))
+    destinations = (output, *((output.parent / name).resolve() for name in PLOTS))
+    if any(source.is_relative_to(destination) for source in inputs for destination in destinations):
+        raise ValueError("输出产物路径与 YAML 或 GDS 输入重叠")
+    write_artifacts(output, config.grid, _layers(config, layouts, mode), mode)
     return output
 
 
 def main(argv: list[str] | None = None) -> int:
-    parser = argparse.ArgumentParser(description="将 GDSII 叠层等效为 MaterialMap 热物性")
+    parser = argparse.ArgumentParser(description="将 GDSII 叠层等效为 MaterialMap 并输出热图和网格图")
     parser.add_argument("config", type=Path, help="YAML 配置路径")
     parser.add_argument(
         "--mode", required=True, type=int, choices=list(map(int, Mode)),
@@ -94,7 +103,7 @@ def main(argv: list[str] | None = None) -> int:
     args = parser.parse_args(argv)
     try:
         output = run(args.config, Mode(args.mode))
-    except (ValueError, OSError, RuntimeError, yaml.YAMLError, GEOSException) as error:
+    except (ValueError, OSError, RuntimeError, MemoryError, yaml.YAMLError, GEOSException) as error:
         print(f"rdleq: {error}", file=sys.stderr)
         return 1
     print(output)

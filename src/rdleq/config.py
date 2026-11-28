@@ -84,7 +84,7 @@ class Config(Model):
     materials: dict[Name, Material] = Field(min_length=1)
     stackup: list[Layer] = Field(min_length=1)
     sampling: Sampling | None = None
-    output: Name
+    output: Name | None = None
 
     @model_validator(mode="after")
     def layer_references(self):

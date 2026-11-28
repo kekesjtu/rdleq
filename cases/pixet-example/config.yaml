@@ -29,4 +29,4 @@ stackup:
     metal: copper
     sources:
       - {layer: 21, datatype: 0}
-output: ../../tmp/pixet-example/materialmap.json
+output: ../../out/pixet-example/rdleq/materialmap.json

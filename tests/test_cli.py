@@ -7,8 +7,12 @@ import sys
 import gdstk
 import pytest
 import yaml
+from matplotlib.backends.backend_agg import FigureCanvasAgg
+from matplotlib.figure import Figure
 
 from rdleq.cli import main
+from rdleq.config import Grid
+from rdleq.plotting import plot_grid
 
 
 PROJECT = Path(__file__).resolve().parents[1]
@@ -45,6 +49,7 @@ def read_materialmap(root, filename="out/materialmap.json"):
 def test_multilayer_example_cli(mode, tmp_path):
     data = yaml.safe_load((PROJECT / "examples/config.yaml").read_text(encoding="utf-8"))
     data["layout"]["gds"] = str(PROJECT / "examples" / data["layout"]["gds"])
+    data["output"] = "out/materialmap.json"
     if mode != 3:
         data.pop("sampling")
     path = tmp_path / "config.yaml"
@@ -54,7 +59,7 @@ def test_multilayer_example_cli(mode, tmp_path):
         cwd=PROJECT, capture_output=True, encoding="utf-8", errors="replace",
     )
     assert result.returncode == 0, result.stderr
-    materialmap = read_materialmap(tmp_path, "materialmap.json")
+    materialmap = read_materialmap(tmp_path)
     assert set(materialmap) == {"format", "properties", "grid", "layers"}
     assert materialmap["format"] == "rdleq.materialmap.v1"
     assert materialmap["properties"] == ["kx", "ky", "kz", "density", "specific_heat"]
@@ -70,9 +75,31 @@ def test_multilayer_example_cli(mode, tmp_path):
             assert all(isfinite(value) and value > 0 for value in cell)
     assert layers[1]["values"][0][2] == pytest.approx(7.994)
     assert layers[1]["values"][1:] == [[0.3, 0.3, 0.3, 1850, 1100]] * 3
+    out = tmp_path / "out"
+    heatmaps = {"001-RDL1.png", "002-Via.png", "003-RDL2.png"}
+    assert {path.name for path in (out / "heatmaps").glob("*.png")} == heatmaps
+    assert (out / "grids/cartesian-grid.png").is_file()
+    assert (out / "grids/cartesian-grid.svg").is_file()
+    gallery = (out / "index.html").read_text(encoding="utf-8")
+    assert all(f"heatmaps/{filename}" in gallery for filename in heatmaps)
+    assert "grids/cartesian-grid.svg" in gallery
+    assert 'href="materialmap.json"' in gallery
 
 
-def test_gds_units_hierarchy_array_paths_holes_and_order(tmp_path):
+def test_grid_overview_and_cell_are_drawn_to_scale(tmp_path, monkeypatch):
+    grid = Grid.model_validate({"bounds_mm": {"x": [0, 6], "y": [0, 2]}, "counts": {"x": 3, "y": 2}})
+
+    def check_aspect(figure, path, **kwargs):
+        FigureCanvasAgg(figure).draw()
+        for axis, expected in zip(figure.axes, (3, 2)):
+            (x0, y0), (x1, y1) = axis.transData.transform([(0, 0), (1, 1)])
+            assert (x1 - x0) / (y1 - y0) == pytest.approx(expected)
+
+    monkeypatch.setattr(Figure, "savefig", check_aspect)
+    plot_grid(grid, tmp_path / "grids")
+
+
+def test_gds_units_hierarchy_array_paths_holes_and_order(tmp_path, monkeypatch):
     gds = tmp_path / "layout.gds"
     lib = gdstk.Library(unit=1e-6, precision=1e-9)
     main_cell = lib.new_cell("MAIN")
@@ -87,14 +114,23 @@ def test_gds_units_hierarchy_array_paths_holes_and_order(tmp_path):
     lib.write_gds(gds)
     data = config(gds, x=(0, 3), y=(0, 2), nx=3, ny=2)
     data["stackup"].append({"name": "Core", "thickness_mm": 0.012, "base": "base"})
-    path = tmp_path / "config.yaml"
+    del data["output"]
+    path = tmp_path / "layout.yaml"
     write_yaml(path, data)
+    monkeypatch.chdir(tmp_path)
     assert main([str(path), "--mode", "5"]) == 0
-    patterned, core = read_materialmap(tmp_path)["layers"]
+    out = tmp_path / "out/layout/rdleq"
+    patterned, core = read_materialmap(out, "materialmap.json")["layers"]
     kz = [row[2] for row in patterned["values"]]
     assert kz == pytest.approx([385, 0.3, 385, 0.3, 192.65, 288.825])
     assert core["thickness_mm"] == 0.012
     assert core["values"] == [[0.3, 0.3, 0.3, 1850, 1100]] * 6
+    assert (out / "heatmaps/002-Core.png").is_file()
+    data["stackup"].pop()
+    write_yaml(path, data)
+    assert main([str(path), "--mode", "5"]) == 0
+    assert {plot.name for plot in (out / "heatmaps").iterdir()} == {"001-RDL.png"}
+    assert "Core" not in (out / "index.html").read_text(encoding="utf-8")
 
 
 @pytest.mark.parametrize("mode,expected", [(2, 3.1296672504), (3, 3.74161326), (5, 73.8273657577)])
@@ -118,14 +154,19 @@ def test_invalid_pixet_geometry_reports_cell_and_preserves_output(tmp_path, caps
     lib.new_cell("TRACE").add(gdstk.Polygon([(1, 0), (2, 0), (1, 1)], layer=7, datatype=3))
     lib.write_gds(gds)
     path = tmp_path / "config.yaml"
-    write_yaml(path, config(gds, x=(0, 2), nx=2))
+    data = config(gds, x=(0, 2), nx=2)
+    write_yaml(path, data)
     assert main([str(path), "--mode", "2"]) == 0
-    output = tmp_path / "out" / "materialmap.json"
-    previous = output.read_bytes()
+    out = tmp_path / "out"
+    previous = read_materialmap(tmp_path)
+    data["stackup"].insert(0, {"name": "Core", "thickness_mm": 0.001, "base": "base"})
+    write_yaml(path, data)
     assert main([str(path), "--mode", "5"]) == 1
     assert "层 'RDL'、单元 x=1, y=0" in capsys.readouterr().err
-    assert output.read_bytes() == previous
-    assert not list(output.parent.glob(".rdleq-*.tmp"))
+    assert read_materialmap(tmp_path) == previous
+    assert {plot.name for plot in (out / "heatmaps").iterdir()} == {"001-RDL.png"}
+    assert "Mode 2" in (out / "index.html").read_text(encoding="utf-8")
+    assert not list(out.glob(".rdleq-*"))
 
 
 def test_multiple_top_cells_and_missing_mode_3_sampling(tmp_path, capsys):
