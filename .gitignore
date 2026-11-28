@@ -1,0 +1,18 @@
+# Task workspace and local outputs
+/.scratch/
+/tmp/
+/release/
+
+# Operating system metadata
+.DS_Store
+Thumbs.db
+
+# Python
+/.venv/
+/.pytest_cache/
+/build/
+/dist/
+*.egg-info/
+__pycache__/
+*.py[cod]
+/examples/materialmap.json

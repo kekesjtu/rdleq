@@ -1,0 +1,33 @@
+# XY in mm. The four output cells are 2 mm wide and 1 mm high.
+grid:
+  bounds_mm:
+    x: [0, 4]
+    y: [0, 2]
+  counts: {x: 2, y: 2}
+layout: {gds: layout.gds, cell: RDL}
+sampling: {x: 40, y: 20}  # Only used by mode 3.
+materials:
+  polymer: {k_w_mk: 0.3, density_kg_m3: 1850, specific_heat_j_kgk: 1100}
+  copper: {k_w_mk: 385, density_kg_m3: 8960, specific_heat_j_kgk: 385}
+stackup:
+  - name: RDL1
+    thickness_mm: 0.008
+    base: polymer
+    metal: copper
+    sources:
+      - {layer: 1, datatype: 0}
+      - {layer: 10, datatype: 0}
+  - name: Via
+    thickness_mm: 0.004
+    base: polymer
+    metal: copper
+    sources:
+      - {layer: 10, datatype: 0}
+  - name: RDL2
+    thickness_mm: 0.008
+    base: polymer
+    metal: copper
+    sources:
+      - {layer: 2, datatype: 0}
+      - {layer: 10, datatype: 0}
+output: materialmap.json

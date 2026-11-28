@@ -1,0 +1,30 @@
+[build-system]
+requires = ["setuptools>=77"]
+build-backend = "setuptools.build_meta"
+
+[project]
+name = "rdleq"
+version = "0.1.0"
+description = "Cellwise thermal homogenization of GDSII redistribution layers"
+readme = "README.md"
+requires-python = ">=3.13,<3.14"
+dependencies = [
+    "gdstk>=0.9.61",
+    "numpy>=2.2",
+    "pydantic>=2.11",
+    "PyYAML>=6.0.2",
+    "scipy>=1.15",
+    "shapely>=2.1",
+]
+
+[project.scripts]
+rdleq = "rdleq.cli:main"
+
+[dependency-groups]
+dev = ["pytest>=8.3"]
+
+[tool.setuptools.packages.find]
+where = ["src"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

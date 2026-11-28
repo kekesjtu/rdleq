@@ -1,0 +1,32 @@
+# Original GDS3D example bounds, in mm.
+grid:
+  bounds_mm:
+    x: [-0.007335, 0.077335]
+    y: [-0.080190, 0.016190]
+  counts: {x: 8, y: 8}
+layout: {gds: example.gds, cell: example}
+sampling: {x: 64, y: 64}
+materials:
+  dielectric: {k_w_mk: 1.5, density_kg_m3: 2200, specific_heat_j_kgk: 730}
+  copper: {k_w_mk: 385, density_kg_m3: 8960, specific_heat_j_kgk: 385}
+# Illustrative stack for comparing equivalent material fields.
+stackup:
+  - name: GDS-L7
+    thickness_mm: 0.001
+    base: dielectric
+    metal: copper
+    sources:
+      - {layer: 7, datatype: 0}
+  - name: GDS-L17
+    thickness_mm: 0.001
+    base: dielectric
+    metal: copper
+    sources:
+      - {layer: 17, datatype: 0}
+  - name: GDS-L21
+    thickness_mm: 0.001
+    base: dielectric
+    metal: copper
+    sources:
+      - {layer: 21, datatype: 0}
+output: ../../tmp/pixet-example/materialmap.json
